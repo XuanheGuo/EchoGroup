@@ -1,0 +1,10 @@
+python-telegram-bot>=22.0
+python-dotenv
+pydantic
+pyyaml
+httpx
+aiosqlite
+fastapi
+uvicorn
+pytest
+pytest-asyncio

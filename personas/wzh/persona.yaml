@@ -1,0 +1,12 @@
+id: wzh
+display_name: WZH
+ai_name: WZH-AI
+owner_name: WZH
+cooldown_seconds: 90
+max_reply_chars: 300
+traits:
+  extroversion: 0.45
+  sarcasm: 0.2
+  technical_bias: 0.7
+  meme_density: 0.35
+  reply_aggressiveness: 0.3
