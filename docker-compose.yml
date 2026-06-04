@@ -1,0 +1,16 @@
+services:
+  echogroup:
+    build: .
+    env_file:
+      - .env
+    environment:
+      ECHOGROUP_ENV: production
+      DATA_DIR: /var/lib/echogroup
+      PERSONAS_DIR: /var/lib/echogroup/personas
+      STICKER_DIR: /var/lib/echogroup/stickers
+      LOG_DIR: /var/log/echogroup
+    volumes:
+      - ./data:/var/lib/echogroup
+      - ./config:/etc/echogroup
+      - ./logs:/var/log/echogroup
+    restart: unless-stopped

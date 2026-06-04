@@ -1,0 +1,25 @@
+app:
+  name: EchoGroup
+  data_dir: /var/lib/echogroup
+  log_dir: /var/log/echogroup
+  persona_dir: /var/lib/echogroup/personas
+  sticker_dir: /var/lib/echogroup/stickers
+
+telegram:
+  bot_token: ${TELEGRAM_BOT_TOKEN}
+  allowed_chat_id: ${TELEGRAM_ALLOWED_CHAT_ID}
+
+llm:
+  base_url: ${OPENAI_BASE_URL}
+  api_key: ${OPENAI_API_KEY}
+  model: ${OPENAI_MODEL}
+
+runtime:
+  auto_reply_enabled: false
+  ai_mode: multi
+  max_agents_per_user_message: 3
+  max_ai_chain_depth: 4
+  max_total_ai_messages_per_event: 8
+  min_delay_between_ai_messages: 1.5
+  max_auto_replies_per_hour: 30
+  allow_ai_to_reply_to_ai: true

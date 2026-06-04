@@ -9,6 +9,9 @@ __pycache__/
 .venv/
 *.py[cod]
 .pytest_cache/
+build/
+dist/
+*.egg-info/
 
 # Imported chats, generated persona evidence, private memory, reports, and media.
 personas/*
@@ -34,3 +37,4 @@ personas/*/style.md
 personas/*/thinking.md
 analyzer_cache/
 logs/
+config/config.yaml

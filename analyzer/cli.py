@@ -107,10 +107,10 @@ def run_import(agent_id: str, input_path: Path, sender_name: str | None, source:
     return len(messages)
 
 
-def run_analyze(agent_id: str) -> tuple[Path, Path]:
-    persona_dir = Path("personas") / agent_id
+def run_analyze(agent_id: str, personas_dir: Path = Path("personas"), raw_data_dir: Path = Path("raw_data")) -> tuple[Path, Path]:
+    persona_dir = personas_dir / agent_id
     normalized_path = persona_dir / "normalized_messages.jsonl"
-    raw_chat_dir = Path("raw_data") / agent_id / "chat_logs"
+    raw_chat_dir = raw_data_dir / agent_id / "chat_logs"
     if not normalized_path.exists() and raw_chat_dir.exists():
         import_chat_logs(agent_id, raw_chat_dir, normalized_path)
     messages = load_normalized_messages(normalized_path)

@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "echogroup"
+version = "0.8.0"
+description = "Multi-agent Telegram group persona bot with memory, simulation, and Linux service deployment."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+  "python-telegram-bot>=22.0",
+  "python-dotenv",
+  "pydantic",
+  "pyyaml",
+  "httpx",
+  "aiosqlite",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest",
+  "pytest-asyncio",
+]
+
+[project.scripts]
+echogroup = "echogroup.cli:main"
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+include = ["adapters*", "analyzer*", "core*", "modules*", "echogroup*"]
+
+[tool.setuptools.package-data]
+echogroup = ["config_files/*.yaml"]
