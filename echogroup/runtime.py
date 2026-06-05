@@ -60,17 +60,20 @@ async def init_runtime(runtime: Runtime, config: EchoGroupConfig) -> None:
 def run_service(config: EchoGroupConfig) -> None:
     configure_logging(config.app.log_dir)
     runtime = build_runtime(config)
-    asyncio.run(init_runtime(runtime, config))
-    agents = ", ".join(runtime.orchestrator.list_agents()) or "none"
-    if not runtime.token:
-        logger.warning("Telegram bot token is not set. Initialized only. Loaded agents: %s", agents)
-        return
-    logger.info("Starting EchoGroup with agents: %s", agents)
-    TelegramAdapter(
-        runtime.token,
-        runtime.allowed_chat_id,
-        runtime.memory,
-        runtime.orchestrator,
-        runtime.simulation_engine,
-        personas_dir=config.app.persona_dir,
-    ).run()
+    try:
+        asyncio.run(init_runtime(runtime, config))
+        agents = ", ".join(runtime.orchestrator.list_agents()) or "none"
+        if not runtime.token:
+            logger.warning("Telegram bot token is not set. Initialized only. Loaded agents: %s", agents)
+            return
+        logger.info("Starting EchoGroup with agents: %s", agents)
+        TelegramAdapter(
+            runtime.token,
+            runtime.allowed_chat_id,
+            runtime.memory,
+            runtime.orchestrator,
+            runtime.simulation_engine,
+            personas_dir=config.app.persona_dir,
+        ).run()
+    finally:
+        asyncio.run(runtime.memory.close())

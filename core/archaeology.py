@@ -6,8 +6,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-import aiosqlite
-
 from core.memory import MemoryStore
 
 
@@ -30,27 +28,8 @@ class ArchaeologyEngine:
 
     async def search(self, query: str) -> ArchaeologyResult:
         pattern = f"%{query}%"
-        async with aiosqlite.connect(self.memory.db_path) as db:
-            rows = await db.execute_fetchall(
-                """
-                SELECT id, sender_name, timestamp, text, sticker_id
-                FROM messages
-                WHERE text LIKE ?
-                ORDER BY timestamp ASC
-                LIMIT 200
-                """,
-                (pattern,),
-            )
-            joke_rows = await db.execute_fetchall(
-                """
-                SELECT COALESCE(triggers_json, trigger_json), response
-                FROM jokes
-                WHERE response LIKE ? OR COALESCE(triggers_json, trigger_json) LIKE ?
-                ORDER BY heat DESC
-                LIMIT 5
-                """,
-                (pattern, pattern),
-            )
+        rows = await self.memory.search_messages_by_text(pattern, limit=200)
+        joke_rows = await self.memory.search_jokes_for_archaeology(pattern, limit=5)
         snippets = [f"{row[2]} {row[1]}: {row[3]}" for row in rows[:5]]
         stickers = sorted({str(row[4]) for row in rows if row[4]})[:5]
         members = sorted({str(row[1]) for row in rows if row[1]})[:8]
@@ -92,17 +71,7 @@ class ArchaeologyEngine:
         return merged
 
     async def top_moments(self, limit: int = 200) -> dict[str, str]:
-        async with aiosqlite.connect(self.memory.db_path) as db:
-            rows = await db.execute_fetchall(
-                """
-                SELECT sender_name, timestamp, text
-                FROM messages
-                WHERE text IS NOT NULL AND text != ''
-                ORDER BY timestamp DESC
-                LIMIT ?
-                """,
-                (limit,),
-            )
+        rows = await self.memory.load_recent_text_messages(limit=limit)
         messages = [f"{row[1]} {row[0]}: {row[2]}" for row in rows]
         return {
             "最抽象消息": _best(messages, ["抽象", "离谱", "绷", "不是哥们", "好好好"]),
@@ -112,19 +81,11 @@ class ArchaeologyEngine:
         }
 
     async def save_result(self, result: ArchaeologyResult) -> None:
-        async with aiosqlite.connect(self.memory.db_path) as db:
-            await db.execute(
-                """
-                INSERT INTO archaeology_results (query, created_at, result_json)
-                VALUES (?, ?, ?)
-                """,
-                (
-                    result.query,
-                    datetime.now(timezone.utc).isoformat(),
-                    json.dumps(asdict(result), ensure_ascii=False),
-                ),
-            )
-            await db.commit()
+        await self.memory.save_archaeology_result(
+            result.query,
+            datetime.now(timezone.utc).isoformat(),
+            asdict(result),
+        )
 
 
 def format_archaeology(result: ArchaeologyResult) -> str:
