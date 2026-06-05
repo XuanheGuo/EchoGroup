@@ -57,6 +57,7 @@ class TelegramAdapter:
             .read_timeout(30)
             .write_timeout(30)
             .pool_timeout(30)
+            .post_shutdown(self._post_shutdown)
             .build()
         )
         app.add_handler(CommandHandler("help", self.help))
@@ -89,6 +90,9 @@ class TelegramAdapter:
 
     def run(self) -> None:
         self.build_application().run_polling(allowed_updates=Update.ALL_TYPES)
+
+    async def _post_shutdown(self, application: Application) -> None:
+        await self.memory.close()
 
     def is_allowed(self, update: Update) -> bool:
         if not self.allowed_chat_id:

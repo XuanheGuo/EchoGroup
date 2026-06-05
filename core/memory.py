@@ -31,19 +31,21 @@ class MemoryStore:
         self.chat_log_path = data_dir / "chat_log.jsonl"
         self._db: aiosqlite.Connection | None = None
         self._lock = asyncio.Lock()
+        self._init_lock = asyncio.Lock()
 
     @property
     def initialized(self) -> bool:
         return self._db is not None
 
     async def init(self) -> None:
-        if self._db is not None:
-            return
+        async with self._init_lock:
+            if self._db is not None:
+                return
 
-        self.data_dir.mkdir(parents=True, exist_ok=True)
-        db = await aiosqlite.connect(self.db_path)
-        try:
-            await db.execute(
+            self.data_dir.mkdir(parents=True, exist_ok=True)
+            db = await aiosqlite.connect(self.db_path)
+            try:
+                await db.execute(
                 """
                 CREATE TABLE IF NOT EXISTS messages (
                     id TEXT PRIMARY KEY,
@@ -60,8 +62,8 @@ class MemoryStore:
                     raw_json TEXT NOT NULL
                 )
                 """
-            )
-            await db.execute(
+                )
+                await db.execute(
                 """
                 CREATE TABLE IF NOT EXISTS agent_logs (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -78,9 +80,9 @@ class MemoryStore:
                     correction_text TEXT
                 )
                 """
-            )
-            await self._migrate_agent_logs(db)
-            await db.execute(
+                )
+                await self._migrate_agent_logs(db)
+                await db.execute(
                 """
                 CREATE TABLE IF NOT EXISTS stickers (
                     id TEXT PRIMARY KEY,
@@ -94,8 +96,8 @@ class MemoryStore:
                     last_used TEXT
                 )
                 """
-            )
-            await db.execute(
+                )
+                await db.execute(
                 """
                 CREATE TABLE IF NOT EXISTS jokes (
                     id TEXT PRIMARY KEY,
@@ -111,9 +113,9 @@ class MemoryStore:
                     usage_count INTEGER NOT NULL DEFAULT 0
                 )
                 """
-            )
-            await self._migrate_jokes(db)
-            await db.execute(
+                )
+                await self._migrate_jokes(db)
+                await db.execute(
                 """
                 CREATE TABLE IF NOT EXISTS decisions (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -124,8 +126,8 @@ class MemoryStore:
                     related_messages_json TEXT
                 )
                 """
-            )
-            await db.execute(
+                )
+                await db.execute(
                 """
                 CREATE TABLE IF NOT EXISTS rpg_events (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -135,8 +137,8 @@ class MemoryStore:
                     reason TEXT
                 )
                 """
-            )
-            await db.execute(
+                )
+                await db.execute(
                 """
                 CREATE TABLE IF NOT EXISTS conversation_events (
                     event_id TEXT PRIMARY KEY,
@@ -149,8 +151,8 @@ class MemoryStore:
                     stopped_reason TEXT
                 )
                 """
-            )
-            await db.execute(
+                )
+                await db.execute(
                 """
                 CREATE TABLE IF NOT EXISTS agent_turns (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -163,8 +165,8 @@ class MemoryStore:
                     timestamp TEXT NOT NULL
                 )
                 """
-            )
-            await db.execute(
+                )
+                await db.execute(
                 """
                 CREATE TABLE IF NOT EXISTS simulation_sessions (
                     session_id TEXT PRIMARY KEY,
@@ -181,8 +183,8 @@ class MemoryStore:
                     assumptions_json TEXT
                 )
                 """
-            )
-            await db.execute(
+                )
+                await db.execute(
                 """
                 CREATE TABLE IF NOT EXISTS simulation_turns (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -197,8 +199,8 @@ class MemoryStore:
                     timestamp TEXT
                 )
                 """
-            )
-            await db.execute(
+                )
+                await db.execute(
                 """
                 CREATE TABLE IF NOT EXISTS vibe_snapshots (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -211,8 +213,8 @@ class MemoryStore:
                     summary TEXT
                 )
                 """
-            )
-            await db.execute(
+                )
+                await db.execute(
                 """
                 CREATE TABLE IF NOT EXISTS archaeology_results (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -221,22 +223,23 @@ class MemoryStore:
                     result_json TEXT
                 )
                 """
-            )
-            await self._create_indexes(db)
-            await db.commit()
-        except Exception:
-            await db.close()
-            raise
+                )
+                await self._create_indexes(db)
+                await db.commit()
+            except Exception:
+                await db.close()
+                raise
 
-        self._db = db
+            self._db = db
 
     async def close(self) -> None:
-        async with self._lock:
-            if self._db is None:
-                return
-            db = self._db
-            self._db = None
-            await db.close()
+        async with self._init_lock:
+            async with self._lock:
+                if self._db is None:
+                    return
+                db = self._db
+                self._db = None
+                await db.close()
 
     async def _migrate_agent_logs(self, db: aiosqlite.Connection) -> None:
         rows = await db.execute_fetchall("PRAGMA table_info(agent_logs)")
