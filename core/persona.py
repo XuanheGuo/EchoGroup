@@ -1,12 +1,13 @@
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Any
+import copy
 import json
 import re
+from pathlib import Path
+from typing import Any
 
 import yaml
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, PrivateAttr, field_validator
 
 
 class PersonaTraits(BaseModel):
@@ -46,17 +47,28 @@ class Persona(BaseModel):
         }
     )
     base_dir: Path
+    _text_cache: dict[str, str] = PrivateAttr(default_factory=dict)
+    _examples_cache: list[dict[str, Any]] | None = PrivateAttr(default=None)
+    _sticker_tags_cache: list[str] | None = PrivateAttr(default=None)
+    _jokes_cache: list[dict[str, Any]] | None = PrivateAttr(default=None)
 
     @field_validator("ai_name")
     @classmethod
     def ai_name_must_be_marked(cls, value: str) -> str:
         return value if value.endswith("-AI") else f"{value}-AI"
 
-    def read_text_file(self, relative_path: str) -> str:
+    def read_text_file(self, relative_path: str, *, cache: bool = True) -> str:
+        if cache and relative_path in self._text_cache:
+            return self._text_cache[relative_path]
         path = self.base_dir / relative_path
         if not path.exists():
+            if cache:
+                self._text_cache[relative_path] = ""
             return ""
-        return path.read_text(encoding="utf-8").strip()
+        content = path.read_text(encoding="utf-8").strip()
+        if cache:
+            self._text_cache[relative_path] = content
+        return content
 
     @property
     def style_md(self) -> str:
@@ -80,7 +92,7 @@ class Persona(BaseModel):
 
     @property
     def corrections_md(self) -> str:
-        return self.read_text_file("corrections.md")
+        return self.read_text_file("corrections.md", cache=False)
 
     @property
     def self_intro_md(self) -> str:
@@ -88,9 +100,15 @@ class Persona(BaseModel):
 
     @property
     def examples(self) -> list[dict[str, Any]]:
+        return copy.deepcopy(self._load_examples())
+
+    def _load_examples(self) -> list[dict[str, Any]]:
+        if self._examples_cache is not None:
+            return self._examples_cache
         path = self.base_dir / "examples.jsonl"
         if not path.exists():
-            return []
+            self._examples_cache = []
+            return self._examples_cache
         examples: list[dict[str, Any]] = []
         for line in path.read_text(encoding="utf-8").splitlines():
             if not line.strip():
@@ -99,10 +117,11 @@ class Persona(BaseModel):
                 examples.append(json.loads(line))
             except json.JSONDecodeError:
                 continue
-        return examples
+        self._examples_cache = examples
+        return self._examples_cache
 
     def select_examples(self, query: str, limit: int = 5) -> list[dict[str, Any]]:
-        examples = self.examples
+        examples = self._load_examples()
         if not examples:
             return []
         query_tokens = set(re.findall(r"[\u4e00-\u9fff]{2,}|[A-Za-z0-9_+-]{2,}", query.lower()))
@@ -114,12 +133,15 @@ class Persona(BaseModel):
             base_score = float(example.get("score") or 0)
             scored.append((base_score + overlap * 0.2, example))
         scored.sort(key=lambda item: item[0], reverse=True)
-        return [item for _, item in scored[:limit]]
+        return copy.deepcopy([item for _, item in scored[:limit]])
 
     @property
     def sticker_tags(self) -> list[str]:
+        if self._sticker_tags_cache is not None:
+            return list(self._sticker_tags_cache)
         path = self.base_dir / self.sticker_yaml_path
         if not path.exists():
+            self._sticker_tags_cache = []
             return []
         data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         tags: set[str] = set()
@@ -127,15 +149,20 @@ class Persona(BaseModel):
             tags.update(str(tag) for tag in item.get("tags", []))
             if item.get("emotion"):
                 tags.add(str(item["emotion"]))
-        return sorted(tags)
+        self._sticker_tags_cache = sorted(tags)
+        return list(self._sticker_tags_cache)
 
     @property
     def jokes(self) -> list[dict[str, Any]]:
+        if self._jokes_cache is not None:
+            return copy.deepcopy(self._jokes_cache)
         path = self.base_dir / self.jokes_yaml_path
         if not path.exists():
+            self._jokes_cache = []
             return []
         data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-        return list(data.get("jokes", []))
+        self._jokes_cache = list(data.get("jokes", []))
+        return copy.deepcopy(self._jokes_cache)
 
 
 def load_persona(persona_dir: Path) -> Persona:
