@@ -1,0 +1,11 @@
+{
+  "name": "@echogroup/runtime",
+  "version": "1.0.0-alpha.1",
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@echogroup/core": "workspace:*",
+    "@echogroup/storage-sqlite": "workspace:*",
+    "zod": "^3.24.3"
+  }
+}

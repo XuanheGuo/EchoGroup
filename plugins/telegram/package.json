@@ -1,0 +1,12 @@
+{
+  "name": "@echogroup/plugin-telegram",
+  "version": "1.0.0-alpha.1",
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@echogroup/core": "workspace:*",
+    "@echogroup/runtime": "workspace:*",
+    "@echogroup/plugin-sticker": "workspace:*",
+    "grammy": "^1.38.2"
+  }
+}

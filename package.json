@@ -1,0 +1,32 @@
+{
+  "name": "echogroup-workspace",
+  "private": true,
+  "version": "1.0.0-alpha.1",
+  "packageManager": "bun@1.3.14",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "plugins/*"
+  ],
+  "scripts": {
+    "dev": "bun apps/tui/src/main.tsx",
+    "start": "bun apps/tui/src/main.tsx",
+    "cli": "bun apps/cli/src/main.ts",
+    "doctor": "bun apps/cli/src/main.ts doctor",
+    "telegram": "bun apps/cli/src/main.ts telegram",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "format": "biome format --write apps packages plugins",
+    "lint": "biome check apps packages plugins"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.3.11",
+    "@types/bun": "^1.3.4",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.2",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.2"
+  }
+}

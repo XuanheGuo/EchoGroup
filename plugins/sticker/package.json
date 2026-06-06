@@ -1,0 +1,10 @@
+{
+  "name": "@echogroup/plugin-sticker",
+  "version": "1.0.0-alpha.1",
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@echogroup/core": "workspace:*",
+    "yaml": "^2.7.1"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "@echogroup/plugin-fun",
+  "version": "1.0.0-alpha.1",
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@echogroup/core": "workspace:*"
+  }
+}

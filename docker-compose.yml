@@ -1,16 +1,27 @@
 services:
+  telegram:
+    build: .
+    env_file: .env
+    environment:
+      ECHOGROUP_DATA_DIR: /data
+      ECHOGROUP_PERSONA_DIR: /app/personas
+    volumes:
+      - echogroup-data:/data
+      - ./personas:/app/personas:ro
+    restart: unless-stopped
+
   echogroup:
     build: .
-    env_file:
-      - .env
+    env_file: .env
     environment:
-      ECHOGROUP_ENV: production
-      DATA_DIR: /var/lib/echogroup
-      PERSONAS_DIR: /var/lib/echogroup/personas
-      STICKER_DIR: /var/lib/echogroup/stickers
-      LOG_DIR: /var/log/echogroup
+      ECHOGROUP_DATA_DIR: /data
+      ECHOGROUP_PERSONA_DIR: /app/personas
     volumes:
-      - ./data:/var/lib/echogroup
-      - ./config:/etc/echogroup
-      - ./logs:/var/log/echogroup
-    restart: unless-stopped
+      - echogroup-data:/data
+      - ./personas:/app/personas:ro
+    profiles: ["tools"]
+    entrypoint: ["bun"]
+    command: ["run", "cli", "doctor"]
+
+volumes:
+  echogroup-data:

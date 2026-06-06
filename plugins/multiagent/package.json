@@ -1,0 +1,15 @@
+{
+  "name": "@echogroup/plugin-multiagent",
+  "version": "1.0.0-alpha.1",
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@echogroup/core": "workspace:*",
+    "zod": "^3.24.3"
+  },
+  "echogroup": {
+    "type": "plugin",
+    "apiVersion": "1",
+    "entry": "./src/index.ts"
+  }
+}

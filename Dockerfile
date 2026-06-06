@@ -1,16 +1,19 @@
-FROM python:3.11-slim
+FROM oven/bun:1.3.14-alpine
 
-ENV ECHOGROUP_ENV=production \
-    PYTHONUNBUFFERED=1
+WORKDIR /app
+COPY package.json bun.lock tsconfig.json biome.json ./
+COPY apps ./apps
+COPY packages ./packages
+COPY plugins ./plugins
+COPY personas ./personas
+RUN bun install --frozen-lockfile
 
-RUN useradd --system --home /var/lib/echogroup --shell /usr/sbin/nologin echogroup \
-    && mkdir -p /opt/echogroup/app /var/lib/echogroup /var/log/echogroup /etc/echogroup \
-    && chown -R echogroup:echogroup /var/lib/echogroup /var/log/echogroup /etc/echogroup
+ENV ECHOGROUP_DATA_DIR=/data \
+    ECHOGROUP_PERSONA_DIR=/app/personas
 
-WORKDIR /opt/echogroup/app
-COPY . .
-RUN pip install --no-cache-dir --upgrade pip \
-    && pip install --no-cache-dir .
+RUN mkdir -p /data && chown -R bun:bun /data /app
+USER bun
 
-USER echogroup
-CMD ["echogroup", "run"]
+HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
+  CMD ["bun", "run", "cli", "doctor"]
+CMD ["bun", "run", "telegram"]

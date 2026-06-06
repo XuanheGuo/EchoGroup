@@ -1,29 +1,36 @@
-.PHONY: install dev run check test docker-build docker-up docker-down lint
+.PHONY: install start doctor telegram format lint typecheck test check docker-build docker-up docker-down
 
 install:
-	pip install .
+	bun install
 
-dev:
-	pip install -e ".[dev]"
-	echogroup init --dev
+start:
+	bun start
 
-run:
-	echogroup run
+doctor:
+	bun run cli doctor
 
-check:
-	echogroup check
+telegram:
+	bun run telegram
+
+format:
+	bun run format
+
+lint:
+	bun run lint
+
+typecheck:
+	bun run typecheck
 
 test:
-	pytest -q
+	bun test
+
+check: typecheck test lint doctor
 
 docker-build:
 	docker compose build
 
 docker-up:
-	docker compose up -d
+	docker compose up -d telegram
 
 docker-down:
 	docker compose down
-
-lint:
-	python -m compileall adapters analyzer core echogroup modules main.py

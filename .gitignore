@@ -5,13 +5,11 @@ data/
 raw_data/
 *.db
 .DS_Store
-__pycache__/
-.venv/
-*.py[cod]
-.pytest_cache/
-build/
 dist/
-*.egg-info/
+node_modules/
+*.tsbuildinfo
+package-lock.json
+.echogroup/
 
 # Imported chats, generated persona evidence, private memory, reports, and media.
 personas/*

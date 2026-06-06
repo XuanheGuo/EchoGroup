@@ -1,0 +1,14 @@
+{
+  "name": "@echogroup/tui",
+  "version": "1.0.0-alpha.1",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@echogroup/core": "workspace:*",
+    "@echogroup/plugin-loader": "workspace:*",
+    "@echogroup/runtime": "workspace:*",
+    "ink": "^6.0.1",
+    "ink-text-input": "^6.0.0",
+    "react": "^19.1.0"
+  }
+}

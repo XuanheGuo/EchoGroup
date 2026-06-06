@@ -1,0 +1,11 @@
+{
+  "name": "@echogroup/cli",
+  "version": "1.0.0-alpha.1",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@echogroup/plugin-loader": "workspace:*",
+    "@echogroup/runtime": "workspace:*",
+    "@echogroup/persona-analyzer": "workspace:*"
+  }
+}
