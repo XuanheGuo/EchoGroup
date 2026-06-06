@@ -44,6 +44,40 @@ class StickerEngine:
         ]
         return _best_candidate(candidates)
 
+    def select_by_signal(
+        self,
+        sticker_tag: str | None = None,
+        emotion: str | None = None,
+        intensity: float = 0.0,
+        context_text: str = "",
+        reply_text: str = "",
+    ) -> StickerItem | None:
+        signal_terms = [value for value in [sticker_tag, emotion] if value]
+        candidates: list[tuple[float, StickerItem]] = []
+        lowered_context = f"{context_text}\n{reply_text}".lower()
+        target_intensity = max(0.0, min(1.0, intensity))
+        for item in self.items:
+            score = 0.0
+            item_terms = {item.emotion.lower(), *(tag.lower() for tag in item.tags)}
+            for term in signal_terms:
+                lowered = term.lower()
+                if lowered in item_terms:
+                    score += 4.0
+                elif lowered and lowered in item.usage_hint.lower():
+                    score += 1.5
+            for text in item.paired_text:
+                if text.lower() and text.lower() in lowered_context:
+                    score += 1.2
+            if score <= 0:
+                continue
+            intensity_fit = 1.0 - abs(max(0.0, min(1.0, item.intensity)) - target_intensity)
+            score += intensity_fit
+            candidates.append((score, item))
+        if not candidates:
+            return None
+        candidates.sort(key=lambda pair: (pair[0], _weighted_score(pair[1], max(pair[1].usage_count, 1))), reverse=True)
+        return _best_candidate([item for _, item in candidates])
+
     def select_for_context(self, context_text: str) -> StickerItem | None:
         lowered = context_text.lower()
         candidates: list[tuple[int, StickerItem]] = []

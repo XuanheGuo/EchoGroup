@@ -139,7 +139,11 @@ runtime:
   auto_reply_enabled: false
   ai_mode: multi
   max_ai_chain_depth: 4
+  fragment_wait_seconds: 2.0
+  max_fragment_messages: 30
 ```
+
+`fragment_wait_seconds` 用于处理连续拆句发送：同一用户在短时间内连续发“我 / 觉得 / 有点怪”时，EchoGroup 会等待一小段时间，把这些碎片合并成一句再交给 AI 判断。`max_fragment_messages` 控制最多保留多少条碎片，默认 30 条；达到上限不会提前回复，只会保留最近的碎片并继续等待停顿。
 
 `.env` 示例：
 
@@ -172,6 +176,7 @@ echogroup run
 echogroup check
 echogroup init
 echogroup status
+echogroup reset-state --confirm
 echogroup analyze --agent guoxh
 echogroup build-persona --agent guoxh
 echogroup version
@@ -200,7 +205,10 @@ Telegram 常用：
 /auto_chat 聊聊表情包系统
 /stop_ai
 /auto_status
+/reset_state confirm
 ```
+
+运行态配置、群梗增删改、纠错和评分会持久化到 SQLite。`/reset_state confirm` 或 `echogroup reset-state --confirm` 会清空这些运行态编辑并回到配置文件默认值；不会删除聊天记录、persona 包或表情包文件。
 
 ## 服务管理
 

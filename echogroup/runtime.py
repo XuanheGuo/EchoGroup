@@ -52,9 +52,18 @@ async def init_runtime(runtime: Runtime, config: EchoGroupConfig) -> None:
     config.app.persona_dir.mkdir(parents=True, exist_ok=True)
     config.app.sticker_dir.mkdir(parents=True, exist_ok=True)
     await runtime.memory.init()
-    imported = await JokeEngine(runtime.memory).import_history_jokes(config.app.persona_dir / "group_memory" / "jokes.yaml")
-    if imported:
-        logger.info("Imported %s historical group jokes.", imported)
+    persisted_runtime_config = await runtime.memory.load_runtime_config()
+    if persisted_runtime_config is not None:
+        runtime.orchestrator.apply_group_config(persisted_runtime_config)
+    else:
+        await runtime.memory.save_runtime_config(runtime.orchestrator.runtime_config_snapshot())
+
+    imported_once = await runtime.memory.get_app_state("history_jokes_imported", False)
+    if not imported_once:
+        imported = await JokeEngine(runtime.memory).import_history_jokes(config.app.persona_dir / "group_memory" / "jokes.yaml")
+        await runtime.memory.set_app_state("history_jokes_imported", True)
+        if imported:
+            logger.info("Imported %s historical group jokes.", imported)
 
 
 def run_service(config: EchoGroupConfig) -> None:
@@ -74,4 +83,5 @@ def run_service(config: EchoGroupConfig) -> None:
         runtime.orchestrator,
         runtime.simulation_engine,
         personas_dir=config.app.persona_dir,
+        default_group_config=config.runtime.to_group_config(),
     ).run()

@@ -39,7 +39,8 @@ HELP_TOPICS = {
 /roundtable <主题> --rounds 3 指定轮数
 /auto_chat <主题> 让 AI 自己聊一段
 /stop_ai 停止当前 AI 连续对话
-/auto_status 查看自动聊天状态""",
+/auto_status 查看自动聊天状态
+/reset_state confirm 重置运行态配置和手动编辑记录""",
     "sim": """推演模拟
 
 /whatif <假设> 反事实推演
@@ -79,11 +80,15 @@ HELP_TOPICS = {
 /correct_last <agent_id> <纠错内容>
 纠正某个 AI 最近一次回复的风格，并写入 corrections.md
 
+/correct <纠错内容>
+引用某条 AI 回复后发送，纠正被引用的那一条回复
+
 /rate_last <agent_id> <1-5>
 给最近一次回复打还原度评分
 
 例：
 /correct_last guoxh 这不像我，我不会这么正式
+/correct 这句不像 zbk，他不会这么说
 /rate_last guoxh 4""",
     "examples": """示例用法
 
@@ -102,7 +107,8 @@ HELP_TOPICS = {
 /vibe
 /archaeology docker
 
-/correct_last guoxh 这不像我，我不会这么正式""",
+/correct_last guoxh 这不像我，我不会这么正式
+引用某条 AI 回复后：/correct 这句不像本人""",
 }
 
 

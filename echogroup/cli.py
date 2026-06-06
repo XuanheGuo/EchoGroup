@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import os
 import platform
 import shutil
@@ -10,6 +11,8 @@ from pathlib import Path
 
 from analyzer.cli import run_analyze
 from analyzer.persona_builder import build_persona_pack
+from core.joke import JokeEngine
+from core.memory import MemoryStore
 from core.persona import load_personas
 from echogroup.__version__ import __version__
 from echogroup.config import EchoGroupConfig, PROJECT_ROOT, load_config, mask_secret
@@ -25,6 +28,8 @@ def main(argv: list[str] | None = None) -> None:
     subparsers.add_parser("run", help="Start EchoGroup service")
     subparsers.add_parser("check", help="Check configuration, database, personas, and integrations")
     subparsers.add_parser("status", help="Show current configuration and runtime paths")
+    reset_parser = subparsers.add_parser("reset-state", help="Reset persisted runtime config and manual edits")
+    reset_parser.add_argument("--confirm", action="store_true", help="Required to perform the reset")
     init_parser = subparsers.add_parser("init", help="Initialize config and state directories")
     init_parser.add_argument("--dev", action="store_true", help="Initialize local development directories")
     init_parser.add_argument("--force", action="store_true", help="Overwrite example config files if present")
@@ -50,6 +55,13 @@ def main(argv: list[str] | None = None) -> None:
         command_init(config, dev=args.dev, force=args.force)
     elif args.command == "status":
         command_status(config)
+    elif args.command == "reset-state":
+        if not args.confirm:
+            print("This clears persisted runtime config, jokes edits, corrections, and ratings.")
+            print("It does not delete chat history, persona packs, or sticker files.")
+            print("Run with --confirm to continue.")
+            raise SystemExit(1)
+        asyncio.run(command_reset_state(config))
     elif args.command == "analyze":
         raw_data_dir = config.app.data_dir / "raw_data"
         stats_path, examples_path = run_analyze(args.agent, config.app.persona_dir, raw_data_dir)
@@ -143,6 +155,19 @@ def command_version(config: EchoGroupConfig) -> None:
     print(f"Python {platform.python_version()}")
     print(f"Platform {platform.platform()}")
     print(f"Data dir {config.app.data_dir}")
+
+
+async def command_reset_state(config: EchoGroupConfig) -> None:
+    memory = MemoryStore(config.sqlite_dir)
+    await memory.init()
+    await memory.reset_runtime_edits()
+    for path in config.app.persona_dir.glob("*/corrections.md"):
+        path.write_text("", encoding="utf-8")
+    imported = await JokeEngine(memory).import_history_jokes(config.app.persona_dir / "group_memory" / "jokes.yaml")
+    await memory.set_app_state("history_jokes_imported", True)
+    await memory.save_runtime_config(config.runtime.to_group_config().to_dict())
+    print("Reset persisted runtime state.")
+    print(f"Re-imported default jokes: {imported}")
 
 
 def _copy_if_needed(source: Path, target: Path, force: bool) -> None:
