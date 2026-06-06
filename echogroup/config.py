@@ -49,17 +49,23 @@ class RuntimeSettings:
     min_delay_between_ai_messages: float
     max_auto_replies_per_hour: int
     allow_ai_to_reply_to_ai: bool
+    fragment_wait_seconds: float
+    max_fragment_messages: int
 
     def to_group_config(self) -> GroupConfig:
-        return GroupConfig(
-            auto_reply_enabled=self.auto_reply_enabled,
-            ai_mode=self.ai_mode,
-            max_agents_per_user_message=self.max_agents_per_user_message,
-            max_ai_chain_depth=self.max_ai_chain_depth,
-            max_total_ai_messages_per_event=self.max_total_ai_messages_per_event,
-            min_delay_between_ai_messages=self.min_delay_between_ai_messages,
-            max_auto_replies_per_hour=self.max_auto_replies_per_hour,
-            allow_ai_to_reply_to_ai=self.allow_ai_to_reply_to_ai,
+        return GroupConfig.from_mapping(
+            {
+                "auto_reply_enabled": self.auto_reply_enabled,
+                "ai_mode": self.ai_mode,
+                "max_agents_per_user_message": self.max_agents_per_user_message,
+                "max_ai_chain_depth": self.max_ai_chain_depth,
+                "max_total_ai_messages_per_event": self.max_total_ai_messages_per_event,
+                "min_delay_between_ai_messages": self.min_delay_between_ai_messages,
+                "max_auto_replies_per_hour": self.max_auto_replies_per_hour,
+                "allow_ai_to_reply_to_ai": self.allow_ai_to_reply_to_ai,
+                "fragment_wait_seconds": self.fragment_wait_seconds,
+                "max_fragment_messages": self.max_fragment_messages,
+            }
         )
 
 
@@ -194,6 +200,7 @@ def _coerce_config(env_name: str, raw: dict[str, Any], loaded_files: list[Path])
     telegram = raw.get("telegram", {})
     llm = raw.get("llm", {})
     runtime = raw.get("runtime", {})
+    group_runtime = GroupConfig.from_mapping(runtime)
     return EchoGroupConfig(
         env=env_name,
         app=AppSettings(
@@ -213,22 +220,16 @@ def _coerce_config(env_name: str, raw: dict[str, Any], loaded_files: list[Path])
             model=str(llm.get("model") or ""),
         ),
         runtime=RuntimeSettings(
-            auto_reply_enabled=_bool(runtime.get("auto_reply_enabled"), False),
-            ai_mode=str(runtime.get("ai_mode") or "multi"),
-            max_agents_per_user_message=int(runtime.get("max_agents_per_user_message") or 3),
-            max_ai_chain_depth=int(runtime.get("max_ai_chain_depth") or 4),
-            max_total_ai_messages_per_event=int(runtime.get("max_total_ai_messages_per_event") or 8),
-            min_delay_between_ai_messages=float(runtime.get("min_delay_between_ai_messages") or 1.5),
-            max_auto_replies_per_hour=int(runtime.get("max_auto_replies_per_hour") or 30),
-            allow_ai_to_reply_to_ai=_bool(runtime.get("allow_ai_to_reply_to_ai"), True),
+            auto_reply_enabled=group_runtime.auto_reply_enabled,
+            ai_mode=group_runtime.ai_mode,
+            max_agents_per_user_message=group_runtime.max_agents_per_user_message,
+            max_ai_chain_depth=group_runtime.max_ai_chain_depth,
+            max_total_ai_messages_per_event=group_runtime.max_total_ai_messages_per_event,
+            min_delay_between_ai_messages=group_runtime.min_delay_between_ai_messages,
+            max_auto_replies_per_hour=group_runtime.max_auto_replies_per_hour,
+            allow_ai_to_reply_to_ai=group_runtime.allow_ai_to_reply_to_ai,
+            fragment_wait_seconds=group_runtime.fragment_wait_seconds,
+            max_fragment_messages=group_runtime.max_fragment_messages,
         ),
         loaded_files=loaded_files,
     )
-
-
-def _bool(value: Any, default: bool) -> bool:
-    if value is None:
-        return default
-    if isinstance(value, bool):
-        return value
-    return str(value).strip().lower() in {"1", "true", "yes", "on"}

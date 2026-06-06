@@ -101,6 +101,44 @@ def test_sticker_engine_default_reaction_for_short_reply(tmp_path) -> None:
     assert item.id == "common"
 
 
+def test_sticker_engine_selects_by_compact_signal(tmp_path) -> None:
+    weak = tmp_path / "weak.webp"
+    strong = tmp_path / "strong.webp"
+    weak.write_bytes(b"webp")
+    strong.write_bytes(b"webp")
+    (tmp_path / "stickers.yaml").write_text(
+        yaml.safe_dump(
+            {
+                "stickers": [
+                    {
+                        "id": "weak",
+                        "file": str(weak),
+                        "tags": ["无语"],
+                        "emotion": "无语",
+                        "intensity": 0.2,
+                        "usage_count": 1,
+                    },
+                    {
+                        "id": "strong",
+                        "file": str(strong),
+                        "tags": ["无语"],
+                        "emotion": "无语",
+                        "intensity": 0.8,
+                        "usage_count": 1,
+                    },
+                ]
+            },
+            allow_unicode=True,
+        ),
+        encoding="utf-8",
+    )
+
+    item = StickerEngine(tmp_path).select_by_signal(emotion="无语", intensity=0.75, reply_text="不是哥们")
+
+    assert item is not None
+    assert item.id == "strong"
+
+
 def test_sticker_engine_caches_telegram_file_id_and_usage(tmp_path) -> None:
     sticker_file = tmp_path / "cached.webp"
     sticker_file.write_bytes(b"webp")

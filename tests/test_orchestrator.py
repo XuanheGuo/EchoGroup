@@ -154,6 +154,15 @@ def test_orchestrator_mode_switch_and_roundtable_limit() -> None:
     assert len(roundtable_agents) == 5
 
 
+def test_orchestrator_autonomous_chat_handles_no_agents() -> None:
+    orchestrator = Orchestrator({})
+
+    event, agents = orchestrator.run_autonomous_chat("空群也别崩")
+
+    assert event.mode == ConversationMode.AUTONOMOUS
+    assert agents == []
+
+
 def test_orchestrator_prevents_abab_loop() -> None:
     personas = [load_persona(Path("personas/guoxh")), load_persona(Path("personas/zbk"))]
     agents = {persona.id: PersonaAgent(persona, LLMClient("", "", "")) for persona in personas}

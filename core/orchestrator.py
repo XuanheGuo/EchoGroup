@@ -64,7 +64,7 @@ class Orchestrator:
     ) -> None:
         self.agents = agents
         config_provided = group_config is not None
-        self.group_config = group_config or GroupConfig(auto_reply_enabled=False)
+        self.group_config = group_config.copy() if group_config is not None else GroupConfig(auto_reply_enabled=False)
         self.threshold = threshold
         self.max_auto_agents = max_auto_agents
         self.llm = llm
@@ -83,11 +83,23 @@ class Orchestrator:
 
     def set_auto(self, enabled: bool) -> None:
         self.auto_enabled = enabled
+        self.group_config.auto_reply_enabled = enabled
 
     def set_mode(self, mode: str) -> ConversationMode:
         self.ai_mode = _coerce_mode(mode)
         self.group_config.ai_mode = self.ai_mode.value
         return self.ai_mode
+
+    def apply_group_config(self, config: GroupConfig) -> None:
+        self.group_config = config.copy()
+        self.auto_enabled = config.auto_reply_enabled
+        self.ai_mode = _coerce_mode(config.ai_mode)
+
+    def runtime_config_snapshot(self) -> dict[str, object]:
+        data = self.group_config.to_dict()
+        data["auto_reply_enabled"] = self.auto_enabled
+        data["ai_mode"] = self.ai_mode.value
+        return data
 
     def stop_current_event(self, reason: str = "manual_stop") -> ConversationEvent | None:
         if self.current_event is None:
@@ -222,6 +234,8 @@ class Orchestrator:
 
     def run_autonomous_chat(self, topic: str, max_turns: int | None = None) -> tuple[ConversationEvent, list[PersonaAgent]]:
         event = self.start_event(f"auto_chat:{uuid4()}", ConversationMode.AUTONOMOUS)
+        if not self.agents:
+            return event, []
         limit = max_turns or min(6, self.group_config.max_total_ai_messages_per_event)
         limit = min(limit, self.group_config.max_total_ai_messages_per_event)
         agents = []
