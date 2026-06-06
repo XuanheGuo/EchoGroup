@@ -3,8 +3,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-import aiosqlite
-
 from core.memory import MemoryStore
 from core.message import UnifiedMessage
 
@@ -42,26 +40,15 @@ class VibeEngine:
         return snapshot
 
     async def save_snapshot(self, snapshot: VibeSnapshot) -> None:
-        async with aiosqlite.connect(self.memory.db_path) as db:
-            await db.execute(
-                """
-                INSERT INTO vibe_snapshots (
-                    timestamp, abstract_score, technical_score, sarcasm_score,
-                    emotion_score, meme_score, summary
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    datetime.now(timezone.utc).isoformat(),
-                    snapshot.abstract_score,
-                    snapshot.technical_score,
-                    snapshot.sarcasm_score,
-                    snapshot.emotion_score,
-                    snapshot.meme_score,
-                    snapshot.summary,
-                ),
-            )
-            await db.commit()
+        await self.memory.save_vibe_snapshot(
+            datetime.now(timezone.utc).isoformat(),
+            snapshot.abstract_score,
+            snapshot.technical_score,
+            snapshot.sarcasm_score,
+            snapshot.emotion_score,
+            snapshot.meme_score,
+            snapshot.summary,
+        )
 
 
 def format_vibe(snapshot: VibeSnapshot) -> str:

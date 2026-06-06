@@ -73,6 +73,7 @@ def run_service(config: EchoGroupConfig) -> None:
     agents = ", ".join(runtime.orchestrator.list_agents()) or "none"
     if not runtime.token:
         logger.warning("Telegram bot token is not set. Initialized only. Loaded agents: %s", agents)
+        asyncio.run(runtime.memory.close())
         return
     logger.info("Starting EchoGroup with agents: %s", agents)
     TelegramAdapter(

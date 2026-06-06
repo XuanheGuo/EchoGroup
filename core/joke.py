@@ -6,7 +6,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
-import aiosqlite
 import yaml
 
 from core.memory import MemoryStore
@@ -56,29 +55,17 @@ class JokeEngine:
             existing = await self.get_joke(existing_id)
             if existing:
                 return existing
-        async with aiosqlite.connect(self.memory.db_path) as db:
-            await db.execute(
-                """
-                INSERT INTO jokes (
-                    id, trigger_json, triggers_json, response, heat, origin_message_id,
-                    origin_user, created_at, last_used, usage_count
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    entry.id,
-                    json.dumps(clean_triggers, ensure_ascii=False),
-                    json.dumps(clean_triggers, ensure_ascii=False),
-                    entry.response,
-                    entry.heat,
-                    entry.origin_message_id,
-                    entry.origin_user,
-                    entry.created_at,
-                    entry.last_used,
-                    entry.usage_count,
-                ),
-            )
-            await db.commit()
+        await self.memory.insert_joke(
+            entry.id,
+            clean_triggers,
+            entry.response,
+            entry.heat,
+            entry.origin_message_id,
+            entry.origin_user,
+            entry.created_at,
+            entry.last_used,
+            entry.usage_count,
+        )
         return entry
 
     async def import_history_jokes(self, jokes_path: Path) -> int:
@@ -102,30 +89,11 @@ class JokeEngine:
         return count
 
     async def get_joke(self, joke_id: str) -> JokeEntry | None:
-        async with aiosqlite.connect(self.memory.db_path) as db:
-            rows = await db.execute_fetchall(
-                """
-                SELECT id, COALESCE(triggers_json, trigger_json), response, heat,
-                       origin_message_id, origin_user, created_at, last_used, usage_count
-                FROM jokes
-                WHERE id = ?
-                """,
-                (joke_id,),
-            )
-        return _row_to_joke(rows[0]) if rows else None
+        row = await self.memory.get_joke_row(joke_id)
+        return _row_to_joke(row) if row else None
 
     async def list_jokes(self, limit: int = 20) -> list[JokeEntry]:
-        async with aiosqlite.connect(self.memory.db_path) as db:
-            rows = await db.execute_fetchall(
-                """
-                SELECT id, COALESCE(triggers_json, trigger_json), response, heat,
-                       origin_message_id, origin_user, created_at, last_used, usage_count
-                FROM jokes
-                ORDER BY heat DESC, usage_count DESC
-                LIMIT ?
-                """,
-                (limit,),
-            )
+        rows = await self.memory.list_joke_rows(limit=limit)
         return [_row_to_joke(row) for row in rows]
 
     async def resolve_joke_ref(self, ref: str) -> JokeEntry | None:
@@ -136,27 +104,14 @@ class JokeEngine:
             index = int(ref) - 1
             jokes = await self.list_jokes(limit=max(index + 1, 20))
             return jokes[index] if 0 <= index < len(jokes) else None
-        async with aiosqlite.connect(self.memory.db_path) as db:
-            rows = await db.execute_fetchall(
-                """
-                SELECT id, COALESCE(triggers_json, trigger_json), response, heat,
-                       origin_message_id, origin_user, created_at, last_used, usage_count
-                FROM jokes
-                WHERE id = ? OR id LIKE ?
-                ORDER BY heat DESC
-                LIMIT 1
-                """,
-                (ref, f"{ref}%"),
-            )
-        return _row_to_joke(rows[0]) if rows else None
+        row = await self.memory.resolve_joke_row(ref)
+        return _row_to_joke(row) if row else None
 
     async def remove_joke(self, ref: str) -> JokeEntry | None:
         joke = await self.resolve_joke_ref(ref)
         if joke is None:
             return None
-        async with aiosqlite.connect(self.memory.db_path) as db:
-            await db.execute("DELETE FROM jokes WHERE id = ?", (joke.id,))
-            await db.commit()
+        await self.memory.delete_joke(joke.id)
         return joke
 
     async def edit_joke(self, ref: str, triggers: list[str], response: str) -> JokeEntry | None:
@@ -164,21 +119,7 @@ class JokeEngine:
         if joke is None:
             return None
         clean_triggers = [item.strip() for item in triggers if item.strip()]
-        async with aiosqlite.connect(self.memory.db_path) as db:
-            await db.execute(
-                """
-                UPDATE jokes
-                SET trigger_json = ?, triggers_json = ?, response = ?
-                WHERE id = ?
-                """,
-                (
-                    json.dumps(clean_triggers, ensure_ascii=False),
-                    json.dumps(clean_triggers, ensure_ascii=False),
-                    response.strip(),
-                    joke.id,
-                ),
-            )
-            await db.commit()
+        await self.memory.update_joke(joke.id, clean_triggers, response.strip())
         return await self.get_joke(joke.id)
 
     async def hot_jokes(self, limit: int = 5) -> list[JokeEntry]:
@@ -198,29 +139,10 @@ class JokeEngine:
 
     async def bump_heat(self, joke_id: str, amount: float = 1.0) -> None:
         now = datetime.now(timezone.utc).isoformat()
-        async with aiosqlite.connect(self.memory.db_path) as db:
-            await db.execute(
-                """
-                UPDATE jokes
-                SET heat = heat * 0.98 + ?,
-                    usage_count = COALESCE(usage_count, 0) + 1,
-                    last_used = ?
-                WHERE id = ?
-                """,
-                (amount, now, joke_id),
-            )
-            await db.commit()
+        await self.memory.update_joke_heat(joke_id, amount, now)
 
     async def _find_existing(self, triggers: list[str], response: str) -> str | None:
-        async with aiosqlite.connect(self.memory.db_path) as db:
-            rows = await db.execute_fetchall(
-                """
-                SELECT id, COALESCE(triggers_json, trigger_json), response
-                FROM jokes
-                WHERE response = ?
-                """,
-                (response,),
-            )
+        rows = await self.memory.find_joke_rows_by_response(response)
         trigger_set = set(triggers)
         for row in rows:
             try:
@@ -232,12 +154,7 @@ class JokeEngine:
         return None
 
     async def _set_heat(self, joke_id: str, heat: float, usage_count: int) -> None:
-        async with aiosqlite.connect(self.memory.db_path) as db:
-            await db.execute(
-                "UPDATE jokes SET heat = MAX(heat, ?), usage_count = MAX(COALESCE(usage_count, 0), ?) WHERE id = ?",
-                (heat, usage_count, joke_id),
-            )
-            await db.commit()
+        await self.memory.set_joke_heat(joke_id, heat, usage_count)
 
     async def hot_jokes_prompt(self, limit: int = 5) -> str:
         jokes = await self.hot_jokes(limit=limit)
